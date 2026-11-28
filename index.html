@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PalmCare</title>
+<meta name="description" content="PalmCare is a low-cost sensor box for palm trees. It checks soil, water, air and trunk vibrations around the clock and tells owners what to do, in plain steps.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script>
+tailwind.config={theme:{extend:{
+  colors:{forest:'#0B1911',obsidian:'#0F1110',gold:'#D4AF37',paper:'#F5F5F0',moss:'#132A1C',line:'#22382A',sage:'#9DB3A3',clay:'#C9603F'},
+  fontFamily:{sans:['"Plus Jakarta Sans"','Inter','system-ui','sans-serif'],mono:['"JetBrains Mono"','ui-monospace','monospace']}
+}}}
+</script>
+<style>
+/* VOICE: plain, factual, a team showing its work to people who write cheques.
+   IDEA: a field notebook kept next to a working instrument.
+   PICTURE: the live status card on a palm, with the trunk-vibration trace drawn live.
+   COLOUR and TYPE: forest and obsidian fields, off-white paper bands, gold for the one thing to act on; Plus Jakarta Sans + JetBrains Mono for numbers.
+   LAYOUT: editorial bands, wide margins, numbers set in mono, everything stacks cleanly under 640px. */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:#0F1110;color:#F5F5F0;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{text-wrap:balance}
+p{text-wrap:pretty}
+.num{font-variant-numeric:tabular-nums}
+.reveal{opacity:0;transform:translateY(14px);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.reveal{opacity:1;transform:none;transition:none}}
+.grain{background-image:radial-gradient(rgba(245,245,240,.035) 1px,transparent 1px);background-size:4px 4px}
+.btn{display:inline-flex;align-items:center;gap:.5rem;min-height:46px;padding:0 1.25rem;border-radius:999px;font-weight:600;transition:transform .15s ease,background-color .2s ease,color .2s ease}
+.btn:active{transform:scale(.97)}
+:focus-visible{outline:2px solid #D4AF37;outline-offset:3px;border-radius:6px}
+.slot{background:repeating-linear-gradient(135deg,rgba(245,245,240,.04) 0 10px,transparent 10px 20px)}
+.hw[aria-pressed=true]{border-color:#D4AF37;background:#132A1C}
+.seg[aria-pressed=true]{background:#F5F5F0;color:#0F1110}
+input,textarea{font-size:16px}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body class="font-sans">
+
+<!-- NAV -->
+<header class="fixed inset-x-0 top-0 z-50 border-b border-line/70 bg-obsidian/85 backdrop-blur">
+  <nav class="mx-auto flex h-16 max-w-[1240px] items-center justify-between px-5" aria-label="Main">
+    <a href="#top" class="flex items-center gap-2.5 font-semibold tracking-tight">
+      <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 30V14" stroke="#D4AF37" stroke-width="2.4" stroke-linecap="round"/><path d="M16 14c-2-5-7-7-12-6 4 1 7 3 9 7M16 14c2-5 7-7 12-6-4 1-7 3-9 7M16 14c-1-5 0-9 3-11-1 3-1 7-1 11M16 14c1-5 0-9-3-11 1 3 1 7 1 11" fill="none" stroke="#F5F5F0" stroke-width="1.8" stroke-linecap="round"/></svg>
+      PalmCare
+    </a>
+    <div id="navLinks" class="hidden items-center gap-7 text-sm text-paper/75 md:flex">
+      <a class="hover:text-paper" href="#about">About</a>
+      <a class="hover:text-paper" href="#hardware">Hardware</a>
+      <a class="hover:text-paper" href="#software">Software</a>
+      <a class="hover:text-paper" href="#jobs">Jobs</a>
+      <a class="hover:text-paper" href="#costs">Costs</a>
+      <a class="hover:text-paper" href="#team">Team</a>
+      <a class="btn bg-gold text-obsidian hover:bg-paper" href="#contact">Request Pitch Deck</a>
+    </div>
+    <button id="menuBtn" class="grid h-11 w-11 place-items-center rounded-lg md:hidden" aria-label="Open menu" aria-expanded="false"><i data-i="menu"></i></button>
+  </nav>
+  <div id="mobileNav" class="hidden border-t border-line bg-obsidian px-5 pb-5 md:hidden">
+    <div class="flex flex-col text-paper/85">
+      <a class="py-3" href="#about">About</a><a class="py-3" href="#hardware">Hardware</a><a class="py-3" href="#software">Software</a><a class="py-3" href="#jobs">Jobs</a><a class="py-3" href="#costs">Costs</a><a class="py-3" href="#team">Team</a>
+      <a class="btn mt-2 justify-center bg-gold text-obsidian" href="#contact">Request Pitch Deck</a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- 1. HERO -->
+<section class="relative overflow-hidden bg-forest grain pt-28 pb-20 md:pt-36 md:pb-28">
+  <svg class="pointer-events-none absolute -right-24 bottom-0 h-[115%] opacity-[.07]" viewBox="0 0 400 600" aria-hidden="true">
+    <path d="M210 600C205 450 200 330 214 210" stroke="#F5F5F0" stroke-width="16" fill="none" stroke-linecap="round"/>
+    <g fill="none" stroke="#F5F5F0" stroke-width="7" stroke-linecap="round"><path d="M214 210c-40-60-110-80-190-60M214 210c40-70 110-90 180-70M214 210c-20-70-10-140 40-190M214 210c10-70-20-140-80-170M214 210c-60-20-120 10-170 70M214 210c60-20 120 10 160 80"/></g>
+  </svg>
+  <div class="relative mx-auto grid max-w-[1240px] items-center gap-12 px-5 lg:grid-cols-[1.05fr_1fr]">
+    <div class="reveal">
+      <p class="mb-5 inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-sm text-sage"><span class="h-2 w-2 rounded-full bg-gold"></span>Smart Diagnostic Plant System</p>
+      <h1 class="text-[clamp(2.2rem,5vw,3.4rem)] font-semibold leading-[1.05] tracking-tight">Smart health monitoring and early pest detection for palm trees</h1>
+      <p class="mt-6 max-w-xl text-[17px] leading-relaxed text-paper/75">PalmCare is a small, low-cost sensor box that sits at the base of a palm. It checks the soil, water, air and the inside of the trunk day and night, works out what the tree needs on the device itself, and sends plain care steps to the owner. When a job needs skilled hands, it calls in a trained local worker.</p>
+      <div class="mt-9 flex flex-wrap gap-3">
+        <a href="#contact" class="btn bg-gold text-obsidian hover:bg-paper">Request Pitch Deck <i data-i="arrow"></i></a>
+        <a href="#hardware" class="btn border border-paper/25 text-paper hover:bg-paper/10">See How It Works</a>
+      </div>
+    </div>
+
+    <!-- Live Plant Status card -->
+    <div class="reveal rounded-2xl border border-line bg-obsidian/90 p-5 shadow-[0_30px_80px_-30px_rgba(0,0,0,.8)] sm:p-6" aria-labelledby="lpsTitle">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="lpsTitle" class="text-lg font-semibold">Live Plant Status</h2>
+          <p class="font-mono text-xs text-sage">Palm #07 &middot; Date palm &middot; <span id="clock" class="num">--:--:--</span></p>
+        </div>
+        <span id="statusBadge" class="inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium"></span>
+      </div>
+      <div class="mt-4 grid grid-cols-3 gap-1 rounded-full border border-line p-1 text-[13px] sm:text-sm" role="group" aria-label="Choose example state">
+        <button class="seg min-h-[40px] rounded-full px-2 transition" data-state="healthy" aria-pressed="true">Healthy</button>
+        <button class="seg min-h-[40px] rounded-full px-2 transition" data-state="water" aria-pressed="false">Needs Water</button>
+        <button class="seg min-h-[40px] rounded-full px-2 transition" data-state="pest" aria-pressed="false">Pest Activity</button>
+      </div>
+      <div id="readings" class="mt-5 space-y-3"></div>
+      <div class="mt-4 rounded-xl border border-line p-3">
+        <div class="flex items-center justify-between text-sm"><span class="flex items-center gap-2"><i data-i="activity"></i>Trunk vibration / pest check</span><span id="vibLabel" class="font-mono text-xs"></span></div>
+        <svg id="wave" class="mt-2 h-14 w-full" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true"><path id="wavePath" fill="none" stroke-width="1.6"/></svg>
+      </div>
+      <div class="mt-4 rounded-xl bg-moss p-4">
+        <p class="text-xs uppercase tracking-wide text-sage">What to do today</p>
+        <p id="advice" class="mt-1 text-[15px] leading-snug"></p>
+        <p id="why" class="mt-2 font-mono text-[12px] text-sage"></p>
+      </div>
+      <p class="mt-3 text-xs text-paper/45">Example readings to show how the card behaves.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 2. ABOUT -->
+<section id="about" class="bg-paper text-obsidian">
+  <div class="mx-auto grid max-w-[1240px] gap-12 px-5 py-20 md:py-28 lg:grid-cols-[1fr_1.1fr]">
+    <div class="reveal">
+      <h2 class="text-[clamp(1.9rem,3.6vw,2.6rem)] font-semibold leading-[1.08] tracking-tight">A sensor box that tells you what your palm needs, in plain words</h2>
+      <p class="mt-6 text-[17px] leading-relaxed text-obsidian/75">PalmCare is a compact, weather-resistant sensor box paired with software that runs on the box itself. It checks a palm tree's soil, water, air and internal trunk health around the clock, then tells the owner in plain steps how to care for it and how fast it should grow.</p>
+      <p class="mt-4 text-[17px] leading-relaxed text-obsidian/75">We built it because palms usually die quietly. Pests eat the trunk from the inside, roots rot from too much water, or the soil drifts out of balance. By the time leaves turn, it is often too late.</p>
+    </div>
+    <div class="reveal grid gap-5">
+      <article class="rounded-2xl border border-obsidian/10 bg-white p-7">
+        <div class="flex items-center gap-3"><span class="grid h-10 w-10 place-items-center rounded-full bg-forest text-gold"><i data-i="sprout"></i></span><h3 class="text-xl font-semibold">Goal 1: Protect palm trees</h3></div>
+        <p class="mt-3 leading-relaxed text-obsidian/75">Stop trees from dying of hidden pests, over-watering or poor soil by catching the warning signs weeks earlier than the eye can.</p>
+      </article>
+      <article class="rounded-2xl border border-obsidian/10 bg-white p-7">
+        <div class="flex items-center gap-3"><span class="grid h-10 w-10 place-items-center rounded-full bg-forest text-gold"><i data-i="users"></i></span><h3 class="text-xl font-semibold">Goal 2: Keep traditional care alive and create jobs</h3></div>
+        <p class="mt-3 leading-relaxed text-obsidian/75">Farm technology should not replace people. PalmCare supports traditional palm care and creates steady, paid work for skilled local farmers, climbers and plant technicians, while giving everyday homeowners an easy tool to look after their own trees.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- 3. MARKETS -->
+<section class="bg-obsidian">
+  <div class="mx-auto max-w-[1240px] px-5 py-20 md:py-28">
+    <h2 class="reveal max-w-2xl text-[clamp(1.9rem,3.6vw,2.6rem)] font-semibold leading-[1.08] tracking-tight">Who can use it</h2>
+    <div class="mt-10 grid gap-5 md:grid-cols-2">
+      <article class="reveal rounded-2xl border border-line bg-forest p-8">
+        <div class="flex items-center gap-3 text-gold"><i data-i="home"></i><span class="font-mono text-xs">B2C</span></div>
+        <h3 class="mt-4 text-2xl font-semibold">Everyday plant and home owners</h3>
+        <p class="mt-3 leading-relaxed text-paper/75">Simple, step-by-step care instructions on their phone, so anyone can keep a palm healthy without guessing how much to water or when to worry.</p>
+        <ul class="mt-6 space-y-2 text-paper/80">
+          <li class="flex gap-2"><i data-i="check" class="text-gold"></i>One box per tree, set up in minutes</li>
+          <li class="flex gap-2"><i data-i="check" class="text-gold"></i>Daily steps written in plain language</li>
+          <li class="flex gap-2"><i data-i="check" class="text-gold"></i>A specialist called only when needed</li>
+        </ul>
+      </article>
+      <article class="reveal rounded-2xl border border-line bg-forest p-8">
+        <div class="flex items-center gap-3 text-gold"><i data-i="building"></i><span class="font-mono text-xs">B2B</span></div>
+        <h3 class="mt-4 text-2xl font-semibold">Farms, nurseries and cities</h3>
+        <p class="mt-3 leading-relaxed text-paper/75">Monitor hundreds of trees at once, catch pest outbreaks early, and send workers only to the trees that actually need attention instead of inspecting every trunk by hand.</p>
+        <ul class="mt-6 space-y-2 text-paper/80">
+          <li class="flex gap-2"><i data-i="check" class="text-gold"></i>One map of every tree's status</li>
+          <li class="flex gap-2"><i data-i="check" class="text-gold"></i>Early warning for weevil outbreaks</li>
+          <li class="flex gap-2"><i data-i="check" class="text-gold"></i>Fewer wasted inspection trips and less wasted water</li>
+        </ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- 4. HARDWARE -->
+<section id="hardware" class="bg-forest grain">
+  <div class="mx-auto max-w-[1240px] px-5 py-20 md:py-28">
+    <div class="reveal flex flex-wrap items-end justify-between gap-6">
+      <div class="max-w-2xl">
+        <h2 class="text-[clamp(1.9rem,3.6vw,2.6rem)] font-semibold leading-[1.08] tracking-tight">What's inside the machine</h2>
+        <p class="mt-4 text-[17px] leading-relaxed text-paper/75">Six common, well-tested parts. Tap any part to see what it measures and why it matters. Each card says honestly whether the part is already in our working prototype or comes in the next build.</p>
+      </div>
+      <p class="font-mono text-xs text-sage">No soldering. Plug-in breadboard build.</p>
+    </div>
+    <div class="mt-10 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <div id="hwGrid" class="grid gap-3 sm:grid-cols-2" role="group" aria-label="Hardware parts"></div>
+      <aside id="hwDetail" class="rounded-2xl border border-line bg-obsidian p-7 lg:sticky lg:top-24 lg:self-start" aria-live="polite"></aside>
+    </div>
+  </div>
+</section>
+
+<!-- 5. SOFTWARE -->
+<section id="software" class="bg-obsidian">
+  <div class="mx-auto grid max-w-[1240px] items-center gap-14 px-5 py-20 md:py-28 lg:grid-cols-[1fr_380px]">
+    <div class="reveal">
+      <h2 class="text-[clamp(1.9rem,3.6vw,2.6rem)] font-semibold leading-[1.08] tracking-tight">How the software helps</h2>
+      <p class="mt-4 max-w-xl text-[17px] leading-relaxed text-paper/75">Raw numbers don't help anyone water a tree. The app turns readings into a short list of things to do, and always shows the numbers behind each tip so you can check its reasoning.</p>
+      <div class="mt-10 space-y-8">
+        <div class="flex gap-4"><span class="grid h-11 w-11 flex-none place-items-center rounded-xl bg-forest text-gold"><i data-i="list"></i></span><div><h3 class="text-lg font-semibold">Clear daily care steps</h3><p class="mt-1 leading-relaxed text-paper/70">Each tip names the exact readings that triggered it, for example soil pH 7.8 and moisture at 24%. Nothing is hidden behind a score.</p></div></div>
+        <div class="flex gap-4"><span class="grid h-11 w-11 flex-none place-items-center rounded-xl bg-forest text-gold"><i data-i="clock"></i></span><div><h3 class="text-lg font-semibold">Growth time predictor</h3><p class="mt-1 leading-relaxed text-paper/70">Estimates how long the palm will take to reach its next growth stage based on its current water, soil and weather, and shows how that estimate changes when conditions improve.</p></div></div>
+        <div class="flex gap-4"><span class="grid h-11 w-11 flex-none place-items-center rounded-xl bg-forest text-gold"><i data-i="cpu"></i></span><div><h3 class="text-lg font-semibold">Runs directly on the device</h3><p class="mt-1 leading-relaxed text-paper/70">The health checks run on the ESP32U chip inside the box. It keeps working with a weak connection and avoids monthly cloud server fees, which keeps the price down for owners.</p></div></div>
+      </div>
+    </div>
+    <!-- phone preview -->
+    <div class="reveal mx-auto w-full max-w-[340px]">
+      <div class="rounded-[2.4rem] border border-line bg-[#0a0c0b] p-3 shadow-[0_40px_90px_-30px_rgba(0,0,0,.9)]">
+        <div class="overflow-hidden rounded-[1.9rem] bg-paper text-obsidian">
+          <div class="flex items-center justify-between px-5 pt-4 font-mono text-[11px] text-obsidian/60"><span>9:41</span><span class="flex items-center gap-1"><i data-i="wifi" class="h-3.5 w-3.5"></i>Box online</span></div>
+          <div class="px-5 pb-6 pt-3">
+            <p class="text-xs text-obsidian/55">Today &middot; Palm #07</p>
+            <p class="mt-1 text-xl font-semibold leading-tight">2 things to do</p>
+            <div class="mt-4 rounded-2xl bg-white p-4 shadow-sm">
+              <div class="flex items-center gap-2 text-sm font-semibold"><span class="grid h-6 w-6 place-items-center rounded-full bg-gold/25 text-[#7a5f0a]"><i data-i="droplet" class="h-3.5 w-3.5"></i></span>Water today</div>
+              <p class="mt-2 text-[14px] leading-snug">Soil pH is 7.8 and moisture dropped to 24%. Add 15 liters of water with mild soil acidifier today.</p>
+              <div class="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px]"><span class="rounded bg-obsidian/5 px-1.5 py-0.5">moisture 24%</span><span class="rounded bg-obsidian/5 px-1.5 py-0.5">pH 7.8</span><span class="rounded bg-obsidian/5 px-1.5 py-0.5">air 38&deg;C</span></div>
+            </div>
+            <div class="mt-3 rounded-2xl bg-white p-4 shadow-sm">
+              <div class="flex items-center gap-2 text-sm font-semibold"><span class="grid h-6 w-6 place-items-center rounded-full bg-forest/10 text-forest"><i data-i="clock" class="h-3.5 w-3.5"></i></span>Growth outlook</div>
+              <p class="mt-2 text-[14px] leading-snug">Next frond stage in about <b>7 weeks</b>. Fixing the soil could bring it to about 5.</p>
+              <div class="mt-3 h-2 overflow-hidden rounded-full bg-obsidian/10"><div class="h-full w-[58%] rounded-full bg-forest"></div></div>
+            </div>
+            <div class="mt-3 flex items-center gap-2 rounded-2xl border border-obsidian/10 p-3 text-[13px] text-obsidian/70"><i data-i="cpu" class="h-4 w-4"></i>Worked out on the box, not in the cloud</div>
+          </div>
+        </div>
+      </div>
+      <p class="mt-3 text-center text-xs text-paper/45">App preview with example readings.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 6. PROTOTYPE GALLERY -->
+<section id="prototype" class="bg-forest">
+  <div class="mx-auto max-w-[1240px] px-5 py-20 md:py-28">
+    <h2 class="reveal text-[clamp(1.9rem,3.6vw,2.6rem)] font-semibold leading-[1.08] tracking-tight">The prototype, as it stands</h2>
+    <p class="reveal mt-4 max-w-2xl text-[17px] leading-relaxed text-paper/75">Real hardware, not concept drawings. These are photos and readings from the build we have running today.</p>
+    <div class="mt-10 grid gap-5 md:grid-cols-3">
+      <figure class="reveal overflow-hidden rounded-2xl border border-line bg-obsidian">
+        <!-- Replace the div below with: <img src="images/board.jpg" alt="Wired ESP32U sensor board" class="aspect-[4/3] w-full object-cover"> -->
+        <div class="slot grid aspect-[4/3] place-items-center text-center text-sm text-paper/50"><span><i data-i="camera" class="mx-auto mb-2 block h-7 w-7"></i>Photo: assembled board and sensors</span></div>
+        <figcaption class="p-5"><span class="font-mono text-xs text-gold">[WORKING PROTOTYPE]</span><h3 class="mt-2 text-lg font-semibold">Wired sensor board and ESP32U</h3><p class="mt-1 text-sm leading-relaxed text-paper/65">38-pin ESP32U on two interlocked breadboards with the soil and water sensors and a small OLED screen. No soldering.</p></figcaption>
+      </figure>
+      <figure class="reveal overflow-hidden rounded-2xl border border-line bg-obsidian">
+        <!-- Replace with: <img src="images/palm.jpg" alt="PalmCare unit mounted on a palm" class="aspect-[4/3] w-full object-cover"> -->
+        <div class="slot grid aspect-[4/3] place-items-center text-center text-sm text-paper/50"><span><i data-i="camera" class="mx-auto mb-2 block h-7 w-7"></i>Photo: unit installed on a live palm</span></div>
+        <figcaption class="p-5"><span class="font-mono text-xs text-gold">[FIELD TESTED]</span><h3 class="mt-2 text-lg font-semibold">Installed on a live palm</h3><p class="mt-1 text-sm leading-relaxed text-paper/65">The unit mounted at the base of a real date palm, reading soil moisture and water runoff in place.</p></figcaption>
+      </figure>
+      <figure class="reveal overflow-hidden rounded-2xl border border-line bg-obsidian">
+        <div class="aspect-[4/3] overflow-hidden bg-[#070908] p-4 font-mono text-[11.5px] leading-[1.7] text-[#8fd3a2]" aria-label="Sample serial monitor output">
+          <div class="mb-1 flex gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-clay/70"></span><span class="h-2.5 w-2.5 rounded-full bg-gold/70"></span><span class="h-2.5 w-2.5 rounded-full bg-sage/70"></span><span class="ml-2 text-paper/40">serial @ 115200</span></div>
+          <div id="term"></div>
+        </div>
+        <figcaption class="p-5"><span class="font-mono text-xs text-gold">[LIVE READINGS]</span><h3 class="mt-2 text-lg font-semibold">Live sensor data stream</h3><p class="mt-1 text-sm leading-relaxed text-paper/65">Soil moisture on GPIO 34 and water level on GPIO 35 (powered from GPIO 25), turned into dry, moist and wet levels.</p></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- 7. JOBS FLOW -->
+<section id="jobs" class="bg-obsidian">
+  <div class="mx-auto max-w-[1240px] px-5 py-20 md:py-28">
+    <h2 class="reveal max-w-3xl text-[clamp(1.9rem,3.6vw,2.6rem)] font-semibold leading-[1.08] tracking-tight">How it creates jobs</h2>
+    <p class="reveal mt-4 max-w-2xl text-[17px] leading-relaxed text-paper/75">The box finds problems. People fix them. Small tasks go to the owner; skilled work goes to paid local workers.</p>
+    <ol id="flow" class="mt-12 grid gap-4 md:grid-cols-4"></ol>
+  </div>
+</section>
+
+<!-- 8. COSTS & ROADMAP -->
+<section id="costs" class="bg-paper text-obsidian">
+  <div class="mx-auto max-w-[1240px] px-5 py-20 md:py-28">
+    <h2 class="reveal text-[clamp(1.9rem,3.6vw,2.6rem)] font-semibold leading-[1.08] tracking-tight">Costs, pricing and roadmap</h2>
+    <p class="reveal mt-4 max-w-2xl text-[17px] leading-relaxed text-obsidian/70">Built from reliable, widely available parts so the cost to make each box stays low and the margin stays healthy.</p>
+    <div class="reveal mt-10 overflow-hidden rounded-2xl border border-obsidian/10 bg-white">
+      <div class="scroll">
+        <table class="w-full min-w-[560px] text-left">
+          <thead class="bg-forest text-paper"><tr><th class="px-6 py-4 text-sm font-semibold">Item</th><th class="px-6 py-4 text-sm font-semibold">What it covers</th><th class="px-6 py-4 text-right text-sm font-semibold">Amount</th></tr></thead>
+          <tbody class="divide-y divide-obsidian/10">
+            <tr><td class="px-6 py-5 font-semibold">Parts cost (bill of materials)</td><td class="px-6 py-5 text-obsidian/70">All six sensors, ESP32U board, enclosure and cabling for one box</td><td class="whitespace-nowrap px-6 py-5 text-right font-mono" data-price="bom">[INSERT BOM COST]</td></tr>
+            <tr><td class="px-6 py-5 font-semibold">Target selling price (MSRP)</td><td class="px-6 py-5 text-obsidian/70">Fair price for homeowners, with discounts for bulk nursery orders</td><td class="whitespace-nowrap px-6 py-5 text-right font-mono" data-price="msrp">[INSERT TARGET PRICE]</td></tr>
+            <tr><td class="px-6 py-5 font-semibold">Monthly app and fleet plan</td><td class="px-6 py-5 text-obsidian/70">Optional: growth tracking history and multi-tree farm dashboards</td><td class="whitespace-nowrap px-6 py-5 text-right font-mono" data-price="sub">[INSERT SUBSCRIPTION PRICE]</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <h3 class="reveal mt-16 text-2xl font-semibold">Roadmap</h3>
+    <ol class="reveal mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <li class="rounded-2xl border-2 border-forest bg-forest p-6 text-paper"><p class="font-mono text-xs text-gold">Step 1 &middot; Now</p><p class="mt-2 text-lg font-semibold">Sensor and pest sound testing</p><p class="mt-2 text-sm text-paper/70">Calibrate soil and water readings; record trunk vibrations to learn the weevil chewing pattern.</p></li>
+      <li class="rounded-2xl border border-obsidian/15 bg-white p-6"><p class="font-mono text-xs text-obsidian/50">Step 2</p><p class="mt-2 text-lg font-semibold">Local nursery pilot</p><p class="mt-2 text-sm text-obsidian/65">Boxes on real trees at a partner nursery, with workers responding to alerts.</p></li>
+      <li class="rounded-2xl border border-obsidian/15 bg-white p-6"><p class="font-mono text-xs text-obsidian/50">Step 3</p><p class="mt-2 text-lg font-semibold">Homeowner launch</p><p class="mt-2 text-sm text-obsidian/65">Weather-sealed box and the phone app for single-tree owners.</p></li>
+      <li class="rounded-2xl border border-obsidian/15 bg-white p-6"><p class="font-mono text-xs text-obsidian/50">Step 4</p><p class="mt-2 text-lg font-semibold">Regional farm rollout</p><p class="mt-2 text-sm text-obsidian/65">Fleet dashboards and the local worker network across farms and city plantings.</p></li>
+    </ol>
+  </div>
+</section>
+
+<!-- 9. TEAM -->
+<section id="team" class="bg-forest grain">
+  <div class="mx-auto max-w-[1240px] px-5 py-20 md:py-28">
+    <h2 class="reveal text-[clamp(1.9rem,3.6vw,2.6rem)] font-semibold leading-[1.08] tracking-tight">Meet the team</h2>
+    <p class="reveal mt-4 max-w-2xl text-[17px] leading-relaxed text-paper/75">The people building PalmCare, and what each of us actually does.</p>
+    <!-- To add or remove a member, edit the TEAM list in the script at the bottom of this file. -->
+    <div id="teamGrid" class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4"></div>
+  </div>
+</section>
+
+<!-- 10. CONTACT -->
+<section id="contact" class="bg-obsidian">
+  <div class="mx-auto grid max-w-[1240px] gap-12 px-5 py-20 md:py-28 lg:grid-cols-[1fr_1.2fr]">
+    <div class="reveal">
+      <h2 class="text-[clamp(1.9rem,3.6vw,2.6rem)] font-semibold leading-[1.08] tracking-tight">Talk to the founders</h2>
+      <p class="mt-4 text-[17px] leading-relaxed text-paper/75">Ask for the pitch deck, a live demo of the prototype, or the raw sensor data. We reply to every message ourselves.</p>
+      <p class="mt-6 font-mono text-sm text-sage">hello@palmcare.example</p>
+    </div>
+    <form id="contactForm" class="reveal grid gap-4 rounded-2xl border border-line bg-forest p-6 sm:p-8" novalidate>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <label class="grid gap-1.5 text-sm">Name<input required name="name" autocomplete="name" class="min-h-[46px] rounded-lg border border-line bg-obsidian px-3 text-paper placeholder:text-paper/35 focus:border-gold focus:outline-none"></label>
+        <label class="grid gap-1.5 text-sm">Organization<input name="organization" autocomplete="organization" class="min-h-[46px] rounded-lg border border-line bg-obsidian px-3 text-paper focus:border-gold focus:outline-none"></label>
+      </div>
+      <label class="grid gap-1.5 text-sm">Email<input required type="email" name="email" autocomplete="email" class="min-h-[46px] rounded-lg border border-line bg-obsidian px-3 text-paper focus:border-gold focus:outline-none"></label>
+      <label class="grid gap-1.5 text-sm">Message<textarea name="message" rows="4" class="rounded-lg border border-line bg-obsidian px-3 py-2.5 text-paper focus:border-gold focus:outline-none" placeholder="I'd like the pitch deck and a demo."></textarea></label>
+      <button class="btn justify-center bg-gold text-obsidian hover:bg-paper" type="submit">Request Pitch Deck <i data-i="arrow"></i></button>
+      <p id="formMsg" class="min-h-[1.25rem] text-sm" role="status"></p>
+    </form>
+  </div>
+</section>
+</main>
+
+<footer class="border-t border-line bg-obsidian">
+  <div class="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-5 py-8 text-sm text-paper/55">
+    <p>PalmCare &middot; Smart Diagnostic Plant System</p>
+    <p><span id="year"></span> PalmCare team. Built with care for palms and the people who look after them.</p>
+  </div>
+</footer>
+
+<script>
+{
+/* ---------- Settings you will want to edit ---------- */
+// Paste a free Formspree endpoint here (e.g. "https://formspree.io/f/abcdwxyz") to receive form messages by email.
+const FORM_ENDPOINT = "";
+const TEAM = [
+  {name:"[Member Name]", role:"Hardware & Embedded Systems", bio:"Designed and wired the ESP32U sensor board and wrote the firmware that reads each sensor. Handles calibration of the soil and water readings.", linkedin:"#", github:"#"},
+  {name:"[Member Name]", role:"Software & AI Diagnostics", bio:"Builds the on-device health checks and the care-step logic. Works on the trunk vibration pattern model for early pest detection.", linkedin:"#", github:"#"},
+  {name:"[Member Name]", role:"Agricultural Research & Field Testing", bio:"Sets the healthy ranges for date palms with local growers. Runs the field tests on live trees and records the results.", linkedin:"#", github:"#"},
+  {name:"[Member Name]", role:"Operations & Business Development", bio:"Talks to nurseries, farms and city partners about pilots. Manages costs, suppliers and the worker network plan.", linkedin:"#", github:"#"}
+];
+
+/* ---------- Icons (Lucide-style line icons) ---------- */
+const P = {
+  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+  arrow:'<path d="M5 12h14M12 5l7 7-7 7"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  cpu:'<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/>',
+  droplet:'<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  thermo:'<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>',
+  waves:'<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>',
+  flask:'<path d="M10 2v7.5L4.5 19a2 2 0 0 0 1.7 3h11.6a2 2 0 0 0 1.7-3L14 9.5V2M8.5 2h7M7 16h10"/>',
+  activity:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  sprout:'<path d="M7 20h10M10 20c5.5-2.5.8-6.4 3-10M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8zM14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9" cy="7" r="4"/>',
+  wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  phone:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
+  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  wifi:'<path d="M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0M8.5 16.43a5 5 0 0 1 7 0"/>',
+  camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+  home:'<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10"/>',
+  building:'<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/>',
+  list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
+  linkedin:'<path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/>',
+  github:'<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4M9 18c-4.51 2-5-2-7-2"/>'
+};
+const icon = (n, cls) => `<svg class="${cls||'h-5 w-5'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]||''}</svg>`;
+const paintIcons = root => root.querySelectorAll('i[data-i]').forEach(el => {
+  const cls = el.getAttribute('class') || '';
+  const size = /\bh-\d/.test(cls) ? '' : 'h-5 w-5 ';
+  el.outerHTML = icon(el.dataset.i, (size + cls + ' flex-none').trim());
+});
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- Live Plant Status ---------- */
+const STATES = {
+  healthy:{label:'Healthy', color:'#7FC795', bg:'rgba(127,199,149,.14)',
+    rows:[['droplet','Soil moisture','46%',46,'Target 35–60%'],['flask','Soil acidity (pH)','6.8',62,'Target 6.5–7.5'],['thermo','Air temp / humidity','31°C · 48%',55,'Comfortable range']],
+    vib:'quiet · 0.02 g avg', pest:false, growth:'Next frond stage in about 5 weeks',
+    advice:'No action needed today. Next watering due in about 2 days.',
+    why:'moisture 46% · pH 6.8 · 31°C/48% · trunk quiet'},
+  water:{label:'Needs Water', color:'#D4AF37', bg:'rgba(212,175,55,.15)',
+    rows:[['droplet','Soil moisture','24%',24,'Below 35% target'],['flask','Soil acidity (pH)','7.8',84,'Above 7.5: too alkaline'],['thermo','Air temp / humidity','38°C · 19%',86,'Heat and dry-air stress']],
+    vib:'quiet · 0.03 g avg', pest:false, growth:'Slowed: next frond stage in about 7 weeks',
+    advice:'Soil pH is 7.8 and moisture dropped to 24%. Add 15 liters of water with mild soil acidifier today.',
+    why:'triggered by: moisture 24% (< 35%) · pH 7.8 (> 7.5)'},
+  pest:{label:'Pest Activity Detected', color:'#E07A5F', bg:'rgba(224,122,95,.15)',
+    rows:[['droplet','Soil moisture','41%',41,'Target 35–60%'],['flask','Soil acidity (pH)','6.9',63,'Target 6.5–7.5'],['thermo','Air temp / humidity','33°C · 42%',60,'Comfortable range']],
+    vib:'chewing pattern · 3 nights', pest:true, growth:'On hold until the trunk is checked',
+    advice:'Repeating chewing sounds inside the trunk suggest Red Palm Weevil larvae. A trained palm technician near you has been sent a job alert to inspect the tree.',
+    why:'triggered by: piezo bursts at night, 3 nights in a row · soil and air normal'}
+};
+const $ = s => document.querySelector(s);
+let current = 'healthy';
+const renderState = key => {
+  const s = STATES[key]; current = key;
+  document.querySelectorAll('.seg').forEach(b => b.setAttribute('aria-pressed', b.dataset.state === key));
+  const badge = $('#statusBadge');
+  badge.style.color = s.color; badge.style.background = s.bg;
+  badge.innerHTML = `<span class="h-2 w-2 rounded-full" style="background:${s.color}"></span>${esc(s.label)}`;
+  $('#readings').innerHTML = s.rows.map(([ic, name, val, pct, note]) => `
+    <div>
+      <div class="flex items-center justify-between gap-3 text-sm"><span class="flex items-center gap-2 text-paper/85">${icon(ic,'h-4 w-4 flex-none text-sage')}${name}</span><span class="num font-mono text-[13px]">${val}</span></div>
+      <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-paper/10"><div class="h-full rounded-full transition-all duration-700" style="width:${pct}%;background:${s.color}"></div></div>
+      <p class="mt-1 text-[12px] text-paper/45">${note}</p>
+    </div>`).join('') + `
+    <div class="flex items-center justify-between gap-3 border-t border-line pt-3 text-sm"><span class="flex items-center gap-2 text-paper/85">${icon('clock','h-4 w-4 flex-none text-sage')}Estimated growth</span><span class="text-right text-[13px]">${esc(s.growth)}</span></div>`;
+  $('#vibLabel').textContent = s.vib; $('#vibLabel').style.color = s.color;
+  $('#wavePath').setAttribute('stroke', s.color);
+  $('#advice').textContent = s.advice;
+  $('#why').textContent = s.why;
+};
+document.querySelectorAll('.seg').forEach(b => b.addEventListener('click', () => renderState(b.dataset.state)));
+
+const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let t = 0;
+const drawWave = () => {
+  const pest = STATES[current].pest;
+  let d = '';
+  for (let x = 0; x <= 300; x += 3) {
+    const n = Math.sin((x + t) * 0.21) * 1.2 + Math.sin((x * 1.7 + t * 1.3) * 0.13) * 1.1;
+    const burst = pest && ((x + t * 2) % 110) < 22 ? Math.sin((x + t) * 1.9) * 17 * Math.sin((((x + t * 2) % 110) / 22) * Math.PI) : 0;
+    d += (x ? 'L' : 'M') + x + ' ' + (28 + n + burst).toFixed(1);
+  }
+  $('#wavePath').setAttribute('d', d);
+};
+const tick = () => { t += 1.2; drawWave(); if (!reduce) requestAnimationFrame(tick); };
+renderState('healthy'); tick();
+const pad = n => String(n).padStart(2, '0');
+const clockTick = () => { const d = new Date(); $('#clock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+clockTick(); setInterval(clockTick, 1000);
+
+/* ---------- Hardware ---------- */
+const HW = [
+  {ic:'cpu', name:'ESP32U NodeMCU', short:'The main computer board', status:'In prototype',
+   body:'The small main computer board with an external antenna. It reads every sensor, runs the health checks right on the device, and sends updates even through thick palm leaves.',
+   reads:'All sensors, via analog and digital pins', why:'One cheap chip does the thinking, so there are no monthly cloud fees.'},
+  {ic:'droplet', name:'Capacitive Soil Moisture Sensor', short:'How wet the soil is', status:'In prototype',
+   body:'Checks how wet the soil is without metal touching the soil, so it does not rust over time. Readings on GPIO 34 are calibrated into dry, moist and wet levels.',
+   reads:'Soil water content, shown as %', why:'Over-watering and root rot are among the most common reasons palms die.'},
+  {ic:'thermo', name:'DHT22 Sensor', short:'Air temperature and humidity', status:'Next build',
+   body:'Measures air temperature and humidity around the tree to spot heat stress or dry-air stress before the fronds show it.',
+   reads:'Temperature in °C, humidity in %', why:'Heat and dry air change how much water a palm needs each day.'},
+  {ic:'waves', name:'Red PCB Water Sensor', short:'Tray and runoff level', status:'In prototype',
+   body:'Checks the water tray and runoff level so water is not wasted or left standing. Reads on GPIO 35 and is powered from GPIO 25 only when reading, to slow corrosion.',
+   reads:'Water presence and level', why:'Standing water wastes money and invites root disease.'},
+  {ic:'flask', name:'SEN0161 Analog pH Meter', short:'How acidic the soil is', status:'Next build',
+   body:'Measures how acidic or alkaline the soil is, so the tree can properly absorb nutrients. Many local soils run alkaline.',
+   reads:'Soil pH, 0–14 scale', why:'Wrong pH locks nutrients away even when fertiliser is present.'},
+  {ic:'activity', name:'35mm Piezo Disc Transducer', short:'Early pest and stress listener', status:'Next build',
+   body:'Pressed against the trunk, it picks up tiny vibrations inside. It listens for the chewing sounds of boring pests like the Red Palm Weevil, weeks before the tree looks sick on the outside.',
+   reads:'Trunk vibration patterns, mostly at night', why:'By the time weevil damage is visible, the palm is often already lost.'}
+];
+let hwSel = 0;
+const renderHW = () => {
+  $('#hwGrid').innerHTML = HW.map((h, i) => `
+    <button class="hw group flex min-h-[112px] flex-col items-start gap-3 rounded-2xl border border-line bg-obsidian/60 p-5 text-left transition hover:border-paper/30" aria-pressed="${i === hwSel}" data-i="${i}">
+      <span class="flex w-full items-center justify-between"><span class="grid h-10 w-10 place-items-center rounded-xl bg-moss text-gold">${icon(h.ic)}</span><span class="rounded-full border px-2 py-0.5 font-mono text-[11px] ${h.status === 'In prototype' ? 'border-gold/50 text-gold' : 'border-paper/20 text-paper/55'}">${h.status}</span></span>
+      <span><span class="block font-semibold leading-tight">${h.name}</span><span class="mt-1 block text-sm text-paper/60">${h.short}</span></span>
+    </button>`).join('');
+  const h = HW[hwSel];
+  $('#hwDetail').innerHTML = `
+    <div class="flex items-center gap-3"><span class="grid h-12 w-12 place-items-center rounded-xl bg-moss text-gold">${icon(h.ic,'h-6 w-6')}</span><div><p class="font-mono text-[11px] text-sage">Part ${hwSel + 1} of 6 · ${h.status}</p><h3 class="text-xl font-semibold leading-tight">${h.name}</h3></div></div>
+    <p class="mt-5 leading-relaxed text-paper/80">${h.body}</p>
+    <dl class="mt-6 space-y-4 border-t border-line pt-5 text-sm">
+      <div><dt class="text-sage">What it reads</dt><dd class="mt-1 font-mono text-[13px]">${h.reads}</dd></div>
+      <div><dt class="text-sage">Why it matters</dt><dd class="mt-1 text-paper/80">${h.why}</dd></div>
+    </dl>`;
+  $('#hwGrid').querySelectorAll('.hw').forEach(b => b.addEventListener('click', () => { hwSel = +b.dataset.i; renderHW(); }));
+};
+renderHW();
+
+/* ---------- Terminal stream (sample) ---------- */
+const term = $('#term');
+const lines = [];
+const level = m => m < 30 ? 'DRY  ' : m < 60 ? 'MOIST' : 'WET  ';
+const pushLine = () => {
+  const d = new Date();
+  const raw = 2380 + Math.round(Math.random() * 120);
+  const m = Math.round((3200 - raw) / (3200 - 1300) * 100);
+  const w = 410 + Math.round(Math.random() * 60);
+  lines.push(`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())} soil=${raw} (${m}% ${level(m)}) water=${w}`);
+  if (lines.length > 9) lines.shift();
+  term.textContent = lines.join('\n');
+  term.style.whiteSpace = 'pre';
+};
+for (let i = 0; i < 6; i++) pushLine();
+if (!reduce) setInterval(pushLine, 1600);
+
+/* ---------- Jobs flow ---------- */
+const FLOW = [
+  ['bell','The box spots a problem','Sensors detect dry soil, poor pH or unusual trunk vibrations.'],
+  ['phone','The app sorts the fix','Simple watering or feeding tips go straight to the owner\'s phone. Bigger issues, like suspected pests or heavy pruning, are flagged for a specialist.'],
+  ['users','Local workers get hired','The system sends a paid job alert to trained palm climbers, farmers and plant technicians nearby.'],
+  ['wrench','Traditional care continues','Skilled workers treat the tree with proven traditional methods, keeping local farm jobs alive while saving more trees.']
+];
+$('#flow').innerHTML = FLOW.map(([ic, title, text], i) => `
+  <li class="reveal relative rounded-2xl border border-line bg-forest p-6">
+    <div class="flex items-center justify-between"><span class="grid h-11 w-11 place-items-center rounded-xl ${i > 1 ? 'bg-gold text-obsidian' : 'bg-moss text-gold'}">${icon(ic)}</span><span class="font-mono text-xs text-sage">Step ${i + 1}</span></div>
+    <h3 class="mt-5 text-lg font-semibold leading-tight">${title}</h3>
+    <p class="mt-2 text-sm leading-relaxed text-paper/70">${text}</p>
+    ${i < 3 ? `<span class="absolute -right-3 top-1/2 z-10 hidden h-6 w-6 -translate-y-1/2 place-items-center rounded-full border border-line bg-obsidian text-gold md:grid">${icon('arrow','h-3.5 w-3.5')}</span>` : ''}
+  </li>`).join('');
+
+/* ---------- Team ---------- */
+$('#teamGrid').innerHTML = TEAM.map(m => `
+  <article class="reveal flex flex-col overflow-hidden rounded-2xl border border-line bg-obsidian">
+    <!-- Swap the div for: <img src="images/name.jpg" alt="" class="aspect-[4/5] w-full object-cover"> -->
+    <div class="grid aspect-[4/5] place-items-center bg-gradient-to-b from-moss to-obsidian text-paper/30">${icon('users','h-12 w-12')}<span class="sr-only">Photo placeholder</span></div>
+    <div class="flex flex-1 flex-col p-5">
+      <h3 class="font-semibold">${esc(m.name)}</h3>
+      <p class="mt-0.5 text-sm text-gold">${esc(m.role)}</p>
+      <p class="mt-3 flex-1 text-sm leading-relaxed text-paper/70">${esc(m.bio)}</p>
+      <div class="mt-4 flex gap-2">
+        <a href="${esc(m.linkedin)}" class="grid h-11 w-11 place-items-center rounded-lg border border-line text-paper/70 hover:text-gold" aria-label="${esc(m.name)} on LinkedIn">${icon('linkedin','h-4 w-4')}</a>
+        <a href="${esc(m.github)}" class="grid h-11 w-11 place-items-center rounded-lg border border-line text-paper/70 hover:text-gold" aria-label="${esc(m.name)} on GitHub">${icon('github','h-4 w-4')}</a>
+      </div>
+    </div>
+  </article>`).join('');
+
+/* ---------- Contact form ---------- */
+const form = $('#contactForm'), msg = $('#formMsg');
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(form));
+  if (!data.name || !/^\S+@\S+\.\S+$/.test(data.email || '')) { msg.style.color = '#E07A5F'; msg.textContent = 'Please add your name and a valid email.'; return; }
+  if (!FORM_ENDPOINT) { msg.style.color = '#D4AF37'; msg.textContent = 'This form is not connected yet. Please email hello@palmcare.example for now.'; return; }
+  msg.style.color = '#9DB3A3'; msg.textContent = 'Sending...';
+  try {
+    const r = await fetch(FORM_ENDPOINT, {method:'POST', headers:{'Accept':'application/json','Content-Type':'application/json'}, body:JSON.stringify(data)});
+    if (!r.ok) throw new Error();
+    form.reset(); msg.style.color = '#7FC795'; msg.textContent = 'Thanks. We got your message and will reply within two working days.';
+  } catch { msg.style.color = '#E07A5F'; msg.textContent = 'That did not go through. Please email hello@palmcare.example.'; }
+});
+
+/* ---------- Nav, icons, reveal ---------- */
+$('#menuBtn').addEventListener('click', () => {
+  const open = $('#mobileNav').classList.toggle('hidden') === false;
+  $('#menuBtn').setAttribute('aria-expanded', open);
+});
+$('#mobileNav').querySelectorAll('a').forEach(a => a.addEventListener('click', () => { $('#mobileNav').classList.add('hidden'); $('#menuBtn').setAttribute('aria-expanded', 'false'); }));
+$('#year').textContent = new Date().getFullYear();
+paintIcons(document);
+const revealObs = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); revealObs.unobserve(en.target); } }), {threshold:.12});
+document.querySelectorAll('.reveal').forEach(el => revealObs.observe(el));
+}
+</script>
+</body>
+</html>
